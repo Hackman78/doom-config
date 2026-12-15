@@ -33,8 +33,7 @@
        vc
 
        :term
-       ghostel               ; hosts Claude Code; also SPC o t
-       vterm                 ; fallback terminal
+       ghostel               ; hosts Claude Code; also SPC o t (ConPTY on Windows)
 
        :checkers
        (syntax +flymake)     ; diagnostics; SPC c x lists them (trouble)
@@ -48,7 +47,7 @@
 
        :lang
        emacs-lisp
-       (csharp +lsp +tree-sitter) ; csharp-ls; see config.el for the WSL setup
+       (csharp +lsp +tree-sitter) ; csharp-ls
        (go +lsp +tree-sitter)
        (javascript +lsp +tree-sitter) ; JS and TypeScript, incl. JSX/TSX
        json

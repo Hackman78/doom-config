@@ -1,29 +1,31 @@
 # Doom Emacs: AI-native workspace
 
 A trial Emacs setup running next to the Neovim config. You hand-code with
-Doom's normal keymap, and Claude Code is one key away. It runs inside WSL2
-Ubuntu as a WSLg GUI window.
+Doom's normal keymap, and Claude Code is one key away. It runs on native
+Windows (scoop's Emacs 31.1).
 
-## Install
+## Install (Windows)
 
-```sh
-bash ~/.config/doom/bootstrap/install.sh
+```powershell
+pwsh -File ~/.config/doom/bootstrap/install-windows.ps1
 ```
 
-This builds Emacs 31.1 for X11 (GTK3), with native-comp and tree-sitter, after checking
-its GNU signature. It also installs:
+It is safe to re-run. It does the following:
 
-- Zig, which builds ghostel's terminal module from source
-- language servers for Go, Rust, Lua and TypeScript
-- the `claude` CLI, with WSL's Claude set to the inline renderer
-- SQL clients
-- Doom Emacs itself
+- sets `HOME` and `EMACS_SERVER_FILE` for your user
+- applies git speed-ups for magit
+- replaces Chocolatey's `claude` with Anthropic's native installer
+- installs language servers for Go, Rust, Lua, TypeScript and C#, SQL
+  clients (sqlite, psql, mysql) and fonts
+- installs and syncs Doom Emacs
+- starts an Emacs daemon at login
+- adds `emacs` / `e` / `emacs-restart` to your PowerShell profile
 
-It also copies your git identity from Windows git. It asks for sudo once and
-is safe to re-run.
+**Opening Emacs:** run `e [files]` in a terminal, or pick **Emacs Client** in
+Raycast or the Start Menu. Both open a window on the running daemon. After
+changing `init.el` or `packages.el`, run `doom sync`, then `emacs-restart`.
 
-Keep repos you edit here inside WSL, for example `~/code/<repo>`, not on
-`/mnt/c`, which is slow.
+`bootstrap/install.sh` is the older WSL2 installer, kept for reference.
 
 ## Keys
 
@@ -61,8 +63,8 @@ lists only what this config adds.
   `v`, `y` and every motion work over the whole conversation. `i` goes back to
   typing.
 - **Escape routing:** `C-c C-r` toggles whether ESC goes to Claude or to evil.
-- **External editor:** Claude's "open in external editor" is on `alt+e`,
-  because ghostel passes `C-g` through.
+- **`C-g` goes to Claude.** ghostel passes it through, and in Claude it
+  opens your external editor rather than cancelling.
 
 ### Claude's diffs
 
@@ -90,7 +92,7 @@ and your version is what Claude gets.
 
 ## SQL
 
-`sql-mode` is built in, with `sql-indent`, and `pgformatter` on `SPC c f`.
+`sql-mode` is built in, with `sql-indent`.
 
 - **Connections:** add them to `local.el`, which is not committed. There is an
   example in `config.el`.
@@ -99,9 +101,17 @@ and your version is what Claude gets.
 
 ## Fallbacks and known rough edges
 
-- **If ghostel misbehaves**, `M-x my-claude-use-vterm` makes new sessions
-  start in vterm instead.
-- **ghostel is young.** Search doesn't yet match across soft-wrapped lines.
+- **claude-code-ide is patched for Windows** in `config.el`. Upstream builds
+  Claude's command line with quoting that ghostel's argument splitting garbles
+  on Windows, which broke the system prompt and the MCP config. Remove the
+  two advices once upstream handles Windows.
+- **If the in-Emacs Claude misbehaves**, run `claude` in Windows Terminal from
+  the project folder instead.
+- **ghostel is young.** It runs on Windows through ConPTY. Search doesn't yet
+  match across soft-wrapped lines.
+- **magit is slower on Windows**, because starting git processes is expensive.
+  The installer applies git's own speed-ups. If it's still slow, Windows
+  Defender scanning is the usual cause.
 - **Workspaces may change.** Doom's workspaces (persp-mode) are flagged
   upstream as due for replacement.
 - **Theme.** rose-pine-moon is a community port that the installer fetches
@@ -116,4 +126,7 @@ and your version is what Claude gets.
   `claude -p`
 - `lisp/my-review.el`: annotate, then send to Claude (replaces review.nvim and
   bridge.lua)
-- `bootstrap/install.sh`: one-time installer
+- `bootstrap/install-windows.ps1`: Windows installer
+- `bootstrap/repair-worktrees.sh`: switches existing worktrees to relative
+  paths, so both Windows and WSL git can use them
+- `bootstrap/install.sh`: the older WSL2 installer

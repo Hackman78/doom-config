@@ -6,8 +6,8 @@
 (add-load-path! "lisp")
 
 ;; SPC p p offers every repo under these folders (one level deep).
-;; ~/work links to C:\Users\pathe\work, so Windows and WSL edit the same files.
-(setq projectile-project-search-path '(("~/work/" . 1) ("~/code/" . 1)))
+(setq projectile-project-search-path
+      '(("~/work/" . 1) ("~/projects/" . 1) ("~/code/" . 1)))
 
 
 ;;; Look
@@ -20,7 +20,7 @@
       doom-font (font-spec :family "JetBrains Mono" :size 15)
       display-line-numbers-type 'relative)
 
-;; Open every frame maximized (WSLg otherwise gives a small default window).
+;; Open every frame maximized.
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
 
@@ -42,25 +42,27 @@
                   :rust-analyzer (:cargo (:allFeatures t)
                                   :checkOnSave t))))
 
-;; C#: csharp-ls, with three MSBuild settings passed as environment variables
-;; so it can open your Windows projects from WSL:
-;;  - EnableWindowsTargeting: lets the Linux SDK load net10.0-windows projects.
-;;  - BaseIntermediateOutputPath / BaseOutputPath: WSL builds go to obj/linux
-;;    and bin/linux, so they never overwrite the obj/ and bin/ that Visual
-;;    Studio and `dotnet build' on Windows use (the repos are shared via ~/work).
-;;  - DefaultItemExcludes: skip Windows' obj/ and bin/ so generated files
-;;    aren't compiled twice.
-(after! eglot
-  (add-to-list 'eglot-server-programs
-               '((csharp-mode csharp-ts-mode)
-                 . ("env" "EnableWindowsTargeting=true"
-                    "BaseIntermediateOutputPath=obj/linux/"
-                    "BaseOutputPath=bin/linux/"
-                    "DefaultItemExcludes=obj/**;bin/**"
-                    "csharp-ls"))))
+;; C#: eglot's default, csharp-ls (a dotnet global tool), against the Windows
+;; .NET SDK.
+
+
+;;; magit on Windows: starting git processes is slow here, so call the real
+;;; git.exe (not a .cmd launcher) and skip refreshing status buffers that
+;;; aren't visible.
+
+(when (eq system-type 'windows-nt)
+  (let ((git "C:/Program Files/Git/mingw64/bin/git.exe"))
+    (when (file-executable-p git)
+      (setq magit-git-executable git)))
+  (setq magit-refresh-status-buffer nil))
 
 
 ;;; Claude Code (SPC j)
+
+;; Claude's inline renderer, so the whole session is plain text you can search
+;; with vim keys.  Set here, not in ~/.claude/settings.json, so Claude outside
+;; Emacs (Windows Terminal, Neovim) keeps its own renderer.
+(setenv "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" "1")
 
 (use-package! claude-code-ide
   :commands (claude-code-ide claude-code-ide-toggle claude-code-ide-menu
@@ -79,7 +81,48 @@
         claude-code-ide-enable-execute-code nil)
   :config
   ;; Give Claude xref, tree-sitter, imenu and project tools.
-  (claude-code-ide-emacs-tools-setup))
+  (claude-code-ide-emacs-tools-setup)
+  (when (eq system-type 'windows-nt)
+    (advice-add 'claude-code-ide--build-claude-command
+                :around #'my-claude--posix-quoting)
+    (advice-add 'claude-code-ide--build-claude-command
+                :filter-return #'my-claude--fix-mcp-config-quoting)))
+
+;; Windows patches for claude-code-ide.  It builds Claude's command line as
+;; one string; ghostel splits that with `split-string-shell-command', which
+;; uses Unix shell rules, and runs it with no shell.  Two arguments come out
+;; wrong on Windows:
+;;
+;; 1. --append-system-prompt is quoted with `shell-quote-argument', whose
+;;    backslash escapes the split keeps literally on Windows, so the prompt
+;;    is cut into fragments.  Quote with plain quotes instead, which the
+;;    split does understand.
+;; 2. --mcp-config is escaped for `sh -c', which left stray backslashes in the
+;;    JSON (upstream PR #240, closed unmerged).  Re-quote it as a
+;;    single-quoted string, which passes through unchanged; a ' inside the
+;;    JSON becomes the JSON escape '.
+;;
+;; Drop both once upstream handles Windows.
+(defun my-claude--plain-quote (arg)
+  "Quote ARG so `split-string-shell-command' on Windows returns it intact."
+  (cond ((not (string-search "'" arg)) (concat "'" arg "'"))
+        ((not (string-search "\"" arg)) (concat "\"" arg "\""))
+        (t (error "Can't quote an argument holding both ' and \": %s" arg))))
+
+(defun my-claude--posix-quoting (orig &rest args)
+  "Call ORIG with ARGS, quoting shell arguments with plain quotes."
+  (cl-letf (((symbol-function 'shell-quote-argument)
+             (lambda (arg &optional _posix) (my-claude--plain-quote arg))))
+    (apply orig args)))
+
+(defun my-claude--fix-mcp-config-quoting (cmd)
+  "Re-quote the --mcp-config argument in claude command line CMD."
+  (if (string-match " --mcp-config \"\\(\\(?:[^\"\\\\]\\|\\\\.\\)*\\)\"" cmd)
+      (let* ((escaped (match-string 1 cmd))
+             (json (replace-regexp-in-string "\\\\\\(.\\)" "\\1" escaped t))
+             (json (string-replace "'" "\\u0027" json)))
+        (replace-match (concat " --mcp-config '" json "'") t t cmd))
+    cmd))
 
 ;; ghostel builds its native module from source with Zig instead of
 ;; downloading an unsigned binary.
@@ -144,13 +187,6 @@ Starts a session first if there is none (the bridge.lua behaviour)."
         (select-window (window-main-window))
         (delete-other-windows)
         (set-window-buffer (selected-window) buf)))))
-
-(defun my-claude-use-vterm ()
-  "Fallback: start new Claude sessions in vterm instead of ghostel."
-  (interactive)
-  (setq claude-code-ide-terminal-backend 'vterm)
-  (message "New Claude sessions will use vterm"))
-
 
 ;;; One-shot AI (SPC 9) and review notes
 

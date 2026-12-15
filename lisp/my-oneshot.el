@@ -9,6 +9,7 @@
 ;; blindly.  Billing is your Claude subscription, the same as 99.
 
 (require 'subr-x)
+(require 'seq)
 
 (defgroup my-oneshot nil
   "One-shot Claude calls."
@@ -34,11 +35,17 @@
 
 ;;; running claude
 
+(defun my-oneshot--max-prompt ()
+  "Longest prompt that fits on the command line.
+Windows caps a whole command line at 32767 characters; Linux caps one
+argument at 128 KiB."
+  (if (eq system-type 'windows-nt) 30000 120000))
+
 (defun my-oneshot--args (prompt tools)
   "Arguments for a headless run of PROMPT allowed only TOOLS (\"\" means none).
 PROMPT has to be the -p argument itself: claude treats a request arriving on
 stdin as untrusted input and refuses to follow it."
-  (when (> (string-bytes prompt) 120000)   ; Linux caps one argv string at 128 KiB
+  (when (> (length prompt) (my-oneshot--max-prompt))
     (user-error "Selection too large for a one-shot; use the Claude session"))
   (list "-p" prompt
         "--model" my-oneshot-model
@@ -97,19 +104,31 @@ stdin as untrusted input and refuses to follow it."
          (start (copy-marker beg))
          (stop (copy-marker end t))
          (original (buffer-substring-no-properties beg end))
-         (before (buffer-substring-no-properties
-                  (save-excursion (goto-char beg) (forward-line -50) (point)) beg))
-         (after (buffer-substring-no-properties
-                 end (save-excursion (goto-char end) (forward-line 50) (point))))
-         (prompt (concat
-                  "Rewrite the code in <selection> following the instruction.\n"
-                  "Reply with ONLY the replacement code: no explanation, no "
-                  "markdown fences. Keep the original indentation.\n\n"
-                  "<instruction>" instruction "</instruction>\n"
-                  "<file>" file "</file>\n<language>" lang "</language>\n"
-                  "<before>\n" before "</before>\n"
-                  "<selection>\n" original "</selection>\n"
-                  "<after>\n" after "</after>\n")))
+         (build
+          (lambda (lines)
+            (let ((before (buffer-substring-no-properties
+                           (save-excursion (goto-char beg) (forward-line (- lines)) (point))
+                           beg))
+                  (after (buffer-substring-no-properties
+                          end
+                          (save-excursion (goto-char end) (forward-line lines) (point)))))
+              (concat
+               "Rewrite the code in <selection> following the instruction.\n"
+               "Reply with ONLY the replacement code: no explanation, no "
+               "markdown fences. Keep the original indentation.\n\n"
+               "<instruction>" instruction "</instruction>\n"
+               "<file>" file "</file>\n<language>" lang "</language>\n"
+               "<before>\n" before "</before>\n"
+               "<selection>\n" original "</selection>\n"
+               "<after>\n" after "</after>\n"))))
+         ;; Send 50 lines of context each side, less if that won't fit on
+         ;; the command line.
+         (prompt (seq-some (lambda (n)
+                             (let ((p (funcall build n)))
+                               (and (<= (length p) (my-oneshot--max-prompt)) p)))
+                           '(50 20 5 0))))
+    (unless prompt
+      (user-error "Selection too large for a one-shot; use the Claude session"))
     (my-oneshot--run
      "claude-rewrite" prompt ""
      (lambda (out)
