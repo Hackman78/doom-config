@@ -5,6 +5,10 @@
 
 (add-load-path! "lisp")
 
+;; SPC p p offers every repo under these folders (one level deep).
+;; ~/work links to C:\Users\pathe\work, so Windows and WSL edit the same files.
+(setq projectile-project-search-path '(("~/work/" . 1) ("~/code/" . 1)))
+
 
 ;;; Look
 

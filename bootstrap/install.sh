@@ -179,8 +179,7 @@ for t in doom-rose-pine-moon-theme.el; do
     "https://raw.githubusercontent.com/donniebreve/rose-pine-doom-emacs/main/$t" -o "$themes/$t"
 done
 "$HOME/.config/emacs/bin/doom" install --no-config
-"$HOME/.config/emacs/bin/doom" env      # so GUI Emacs sees ~/.local/bin, go, cargo
-"$HOME/.config/emacs/bin/doom" sync
+"$HOME/.config/emacs/bin/doom" sync --env   # --env: so GUI Emacs sees ~/.local/bin, go, cargo
 ln -sf "$HOME/.config/emacs/bin/doom" "$BIN/doom"
 
 # --------------------------------------------------------------------------

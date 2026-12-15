@@ -9,7 +9,7 @@
 
        :ui
        doom                  ; doom's look
-       doom-dashboard
+       dashboard
        hl-todo               ; TODO/FIXME/NOTE highlighting (todo-comments)
        modeline
        ophints
