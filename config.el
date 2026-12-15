@@ -20,6 +20,15 @@
       doom-font (font-spec :family "JetBrains Mono" :size 15)
       display-line-numbers-type 'relative)
 
+;; Leave the Windows key to Windows, so Win+... shortcuts (Raycast, snapping,
+;; the Start menu) work while Emacs has focus.  Doom makes it Emacs's super
+;; modifier, which swallows those shortcuts; nothing here uses super.
+(when (eq system-type 'windows-nt)
+  (setq w32-lwindow-modifier nil
+        w32-rwindow-modifier nil
+        w32-pass-lwindow-to-system t
+        w32-pass-rwindow-to-system t))
+
 ;; Open every frame maximized.
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
