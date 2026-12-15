@@ -1,0 +1,4 @@
+# machine-local settings (SQL connections etc.)
+local.el
+# fetched by bootstrap/install.sh
+themes/

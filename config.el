@@ -1,0 +1,222 @@
+;;; $DOOMDIR/config.el -*- lexical-binding: t; -*-
+
+;; Doom Emacs, set up as an AI-native workspace: hand-code with Doom's normal
+;; keymap, Claude Code one key away.  See README.md for the keymap.
+
+(add-load-path! "lisp")
+
+
+;;; Look
+
+(setq doom-theme
+      (if (file-exists-p (expand-file-name "themes/doom-rose-pine-moon-theme.el"
+                                           doom-user-dir))
+          'doom-rose-pine-moon
+        'doom-tokyo-night)
+      doom-font (font-spec :family "JetBrains Mono" :size 15)
+      display-line-numbers-type 'relative)
+
+
+;;; Editing (the Neovim options that matter)
+
+(setq-default tab-width 4
+              fill-column 80
+              truncate-lines t)              ; nowrap
+(add-hook 'prog-mode-hook #'display-fill-column-indicator-mode) ; colorcolumn=80
+(setq scroll-margin 8)
+
+
+;;; LSP: eglot + tree-sitter.  Any server on PATH just works.
+
+(after! eglot
+  (setq-default eglot-workspace-configuration
+                '(:gopls (:staticcheck t :analyses (:unusedparams t))
+                  :rust-analyzer (:cargo (:allFeatures t)
+                                  :checkOnSave t))))
+
+
+;;; Claude Code (SPC j)
+
+(use-package! claude-code-ide
+  :commands (claude-code-ide claude-code-ide-toggle claude-code-ide-menu
+             claude-code-ide-resume claude-code-ide-continue
+             claude-code-ide-list-sessions claude-code-ide-stop
+             claude-code-ide-send-prompt claude-code-ide-insert-at-mentioned
+             claude-code-ide-send-escape)
+  :init
+  (setq claude-code-ide-terminal-backend 'ghostel ; searchable with vim keys
+        claude-code-ide-no-flicker nil           ; keep the inline renderer
+        claude-code-ide-use-side-window t
+        claude-code-ide-window-side 'right
+        claude-code-ide-window-width 100
+        claude-code-ide-focus-on-open t
+        ;; Never let Claude evaluate arbitrary Emacs Lisp.
+        claude-code-ide-enable-execute-code nil)
+  :config
+  ;; Give Claude xref, tree-sitter, imenu and project tools.
+  (claude-code-ide-emacs-tools-setup))
+
+;; ghostel builds its native module from source with Zig instead of
+;; downloading an unsigned binary.
+(after! ghostel
+  (setq ghostel-module-auto-install 'compile))
+
+(defun my-claude--send-later (text tries)
+  "Send TEXT once a freshly started session accepts it; give up after TRIES."
+  (run-with-timer
+   1 nil
+   (lambda ()
+     (condition-case err
+         (claude-code-ide-send-prompt text)
+       (error
+        (if (> tries 0)
+            (my-claude--send-later text (1- tries))
+          (kill-new text)
+          (message "Couldn't reach Claude (%s); the text is on the kill ring"
+                   (error-message-string err))))))))
+
+(defun my-claude-send (text)
+  "Send TEXT to this project's Claude session as one prompt.
+Starts a session first if there is none (the bridge.lua behaviour)."
+  (require 'claude-code-ide)
+  (condition-case nil
+      (claude-code-ide-send-prompt text)
+    (error
+     (call-interactively #'claude-code-ide)
+     ;; The TUI needs a few seconds before it takes input.
+     (run-with-timer 3 nil #'my-claude--send-later text 10))))
+
+(defun my-claude-btw (question)
+  "Ask QUESTION with /btw: answered from context, kept out of the conversation."
+  (interactive "sQuick question (/btw): ")
+  (my-claude-send (concat "/btw " question)))
+
+(defun my-claude-model ()
+  "Open Claude's model picker in the current session."
+  (interactive)
+  (my-claude-send "/model"))
+
+(defun my-claude--window ()
+  (seq-find (lambda (w)
+              (string-prefix-p "*claude-code" (buffer-name (window-buffer w))))
+            (window-list)))
+
+(defvar my-claude--zoom-config nil
+  "Window layout saved by `my-claude-zoom'.")
+
+(defun my-claude-zoom ()
+  "Make the Claude window fill the frame; run again to put the layout back."
+  (interactive)
+  (if my-claude--zoom-config
+      (progn (set-window-configuration my-claude--zoom-config)
+             (setq my-claude--zoom-config nil))
+    (let ((win (or (my-claude--window)
+                   (user-error "No Claude window is showing (SPC j j)"))))
+      (setq my-claude--zoom-config (current-window-configuration))
+      ;; A side window can't be the only window, so show the buffer in the
+      ;; main window instead.
+      (let ((buf (window-buffer win)))
+        (select-window (window-main-window))
+        (delete-other-windows)
+        (set-window-buffer (selected-window) buf)))))
+
+(defun my-claude-use-vterm ()
+  "Fallback: start new Claude sessions in vterm instead of ghostel."
+  (interactive)
+  (setq claude-code-ide-terminal-backend 'vterm)
+  (message "New Claude sessions will use vterm"))
+
+
+;;; One-shot AI (SPC 9) and review notes
+
+(require 'my-oneshot)
+(require 'my-review)
+(require 'my-worktree)
+
+
+;;; SQL: built-in sql-mode.  Connections live in `sql-connection-alist'
+;;; (set it in local.el, which is not committed); passwords come from
+;;; ~/.authinfo.gpg.  Example local.el entry:
+;;;
+;;;   (setq sql-connection-alist
+;;;         '((app-dev (sql-product 'postgres) (sql-server "localhost")
+;;;                    (sql-port 5432) (sql-user "postgres")
+;;;                    (sql-database "app"))))
+;;;
+;;; with a matching ~/.authinfo.gpg line:
+;;;   machine localhost port 5432 login postgres password <secret>
+
+(setq sql-password-wallet (list (expand-file-name "~/.authinfo.gpg")))
+
+(use-package! sql-indent
+  :hook (sql-mode . sqlind-minor-mode))
+
+(map! :after sql
+      :map sql-mode-map
+      :localleader
+      :desc "Connect"          "c" #'sql-connect
+      :desc "Pick SQLi buffer" "s" #'sql-set-sqli-buffer
+      :desc "Run paragraph"    "e" #'sql-send-paragraph
+      :desc "Run region"       "r" #'sql-send-region
+      :desc "Run buffer"       "b" #'sql-send-buffer
+      :desc "List tables"      "l" #'sql-list-all
+      :desc "Describe table"   "t" #'sql-list-table)
+
+(let ((local (expand-file-name "local.el" doom-user-dir)))
+  (when (file-exists-p local) (load local nil t)))
+
+
+;;; harpoon
+
+(use-package! harpoon
+  :commands (harpoon-add-file harpoon-toggle-quick-menu harpoon-clear
+             harpoon-go-to-1 harpoon-go-to-2 harpoon-go-to-3 harpoon-go-to-4))
+
+
+;;; Keys.  Everything else is Doom's default map: SPC f f, SPC p p, SPC s p,
+;;; SPC g g, SPC c a/r/f, gd, K...  Press SPC and wait to see it.
+
+(map! :n "C-p" #'projectile-find-file   ; git files
+
+      :leader
+      (:prefix-map ("j" . "claude")
+       :desc "Toggle Claude window"   "j" #'claude-code-ide-toggle
+       :desc "New Claude session"     "o" #'claude-code-ide
+       :desc "Full-frame toggle"      "f" #'my-claude-zoom
+       :desc "Resume a session"       "r" #'claude-code-ide-resume
+       :desc "Continue last session"  "C" #'claude-code-ide-continue
+       :desc "List sessions"          "l" #'claude-code-ide-list-sessions
+       :desc "Stop session"           "k" #'claude-code-ide-stop
+       :desc "Model (/model)"         "m" #'my-claude-model
+       :desc "Quick question (/btw)"  "q" #'my-claude-btw
+       :desc "Send selection"         "s" #'claude-code-ide-insert-at-mentioned
+       :desc "Send Escape to Claude"  "e" #'claude-code-ide-send-escape
+       :desc "Claude menu"            "M" #'claude-code-ide-menu
+       :desc "Diff unstaged"          "d" #'magit-diff-unstaged
+       :desc "Diff staged"            "D" #'magit-diff-staged
+       :desc "Add review note"        "c" #'my-review-add
+       :desc "Send review notes"      "x" #'my-review-send
+       :desc "List review notes"      "n" #'my-review-list
+       :desc "Clear review notes"     "X" #'my-review-clear)
+
+      (:prefix-map ("9" . "one-shot AI")
+       :desc "Search (quickfix)"      "s" #'my-oneshot-search
+       :desc "Rewrite selection"      "v" #'my-oneshot-rewrite
+       :desc "Model"                  "m" #'my-oneshot-select-model
+       :desc "Stop all"               "x" #'my-oneshot-stop-all)
+
+      (:prefix "g"
+       (:prefix-map ("w" . "worktree")
+        :desc "Switch worktree"       "w" #'my-worktree-switch
+        :desc "Create worktree"       "c" #'my-worktree-create
+        :desc "Create + start Claude" "a" #'my-worktree-create-with-claude
+        :desc "Delete worktree"       "d" #'my-worktree-delete))
+
+      (:prefix-map ("k" . "harpoon")
+       :desc "Add file"               "a" #'harpoon-add-file
+       :desc "Menu"                   "k" #'harpoon-toggle-quick-menu
+       :desc "Clear"                  "c" #'harpoon-clear)
+      :desc "Harpoon 1" "1" #'harpoon-go-to-1
+      :desc "Harpoon 2" "2" #'harpoon-go-to-2
+      :desc "Harpoon 3" "3" #'harpoon-go-to-3
+      :desc "Harpoon 4" "4" #'harpoon-go-to-4)

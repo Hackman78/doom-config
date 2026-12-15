@@ -1,0 +1,119 @@
+# Doom Emacs: AI-native workspace
+
+A trial Emacs setup running next to the Neovim config. You hand-code with
+Doom's normal keymap, and Claude Code is one key away. It runs inside WSL2
+Ubuntu as a WSLg GUI window.
+
+## Install
+
+```sh
+bash ~/.config/doom/bootstrap/install.sh
+```
+
+This builds Emacs 31.1 with pgtk, native-comp and tree-sitter, after checking
+its GNU signature. It also installs:
+
+- Zig, which builds ghostel's terminal module from source
+- language servers for Go, Rust, Lua and TypeScript
+- the `claude` CLI, with WSL's Claude set to the inline renderer
+- SQL clients
+- Doom Emacs itself
+
+It also copies your git identity from Windows git. It asks for sudo once and
+is safe to re-run.
+
+Keep repos you edit here inside WSL, for example `~/code/<repo>`, not on
+`/mnt/c`, which is slow.
+
+## Keys
+
+Doom's own map applies everywhere: `SPC f f`, `SPC p p`, `SPC s p`, `SPC g g`,
+`SPC c a/r/f`, `gd`, `K`. Press `SPC` and wait to see it all. The table below
+lists only what this config adds.
+
+| Keys | What |
+|---|---|
+| `SPC j j` | Toggle the Claude window (right side) |
+| `SPC j o` | New Claude session (prompts for a name if one is already running) |
+| `SPC j f` | Claude full-frame / back |
+| `SPC j r` / `SPC j C` | Resume a session / continue the last one |
+| `SPC j l` / `SPC j k` | List sessions / stop one |
+| `SPC j s` | Send the selection to Claude |
+| `SPC j q` | Quick question via `/btw`, kept out of the conversation |
+| `SPC j m` | Claude's model picker |
+| `SPC j e` | Send Escape to Claude |
+| `SPC j M` | claude-code-ide menu |
+| `SPC j d` / `SPC j D` | Review: unstaged / staged diff (magit) |
+| `SPC j c` | Add a review note on the line or region (works in magit diffs too) |
+| `SPC j x` | Send all review notes to this project's Claude as one prompt |
+| `SPC j n` / `SPC j X` | List / clear review notes |
+| `SPC 9 v` | One-shot: rewrite the selection, then review it as a diff |
+| `SPC 9 s` | One-shot: semantic search into a jump list |
+| `SPC 9 m` / `SPC 9 x` | One-shot model / stop all |
+| `SPC g w w/c/a/d` | Worktree: switch / create / create and start Claude / delete |
+| `SPC k a`, `SPC k k`, `SPC 1-4` | harpoon: add / menu / jump |
+| `C-p` | Find file in project (git files) |
+
+### Inside the Claude window (ghostel)
+
+- **Typing:** keys go to Claude.
+- **Normal mode:** `C-c ESC` drops into evil normal state, where `/`, `n`,
+  `v`, `y` and every motion work over the whole conversation. `i` goes back to
+  typing.
+- **Escape routing:** `C-c C-r` toggles whether ESC goes to Claude or to evil.
+- **External editor:** Claude's "open in external editor" is on `alt+e`,
+  because ghostel passes `C-g` through.
+
+### Claude's diffs
+
+Claude's proposed edits open in ediff. Press `q` in the control window, then
+answer `y` to accept. You can edit the right-hand (B) side before accepting,
+and your version is what Claude gets.
+
+## How the AI pieces fit
+
+- **Sessions.** Each project or worktree gets its own Claude, and it keeps
+  running while you work in another workspace. Start a second named session
+  (`SPC j o`) when you want a clean context. Use `/btw` (`SPC j q`) for a side
+  question.
+- **One-shots** (`SPC 9`). Each one is a fresh `claude -p` with no history,
+  run on your subscription.
+  - Rewrites get no tools at all.
+  - Searches can only read files.
+  - Nothing runs with permissions skipped.
+- **Review loop.**
+  1. Read the diff (`SPC j d`).
+  2. Annotate it (`SPC j c`).
+  3. Send all the notes as one prompt (`SPC j x`).
+- **Safety.** Claude's `executeCode` tool, which evaluates arbitrary Emacs
+  Lisp, is turned off.
+
+## SQL
+
+`sql-mode` is built in, with `sql-indent`, and `pgformatter` on `SPC c f`.
+
+- **Connections:** add them to `local.el`, which is not committed. There is an
+  example in `config.el`.
+- **Passwords:** keep them in `~/.authinfo.gpg`.
+- **Using it:** `SPC m c` connects, and `SPC m e` runs the paragraph at point.
+
+## Fallbacks and known rough edges
+
+- **If ghostel misbehaves**, `M-x my-claude-use-vterm` makes new sessions
+  start in vterm instead.
+- **ghostel is young.** Search doesn't yet match across soft-wrapped lines.
+- **Workspaces may change.** Doom's workspaces (persp-mode) are flagged
+  upstream as due for replacement.
+- **Theme.** rose-pine-moon is a community port that the installer fetches
+  into `themes/`. If it's missing, `doom-tokyo-night` is used instead.
+
+## Files
+
+- `init.el`, `packages.el`, `config.el`: Doom config
+- `lisp/my-worktree.el`: git worktrees under `.claude/worktrees`, opened as
+  Doom workspaces
+- `lisp/my-oneshot.el`: one-shots in the style of ThePrimeagen's 99, run on
+  `claude -p`
+- `lisp/my-review.el`: annotate, then send to Claude (replaces review.nvim and
+  bridge.lua)
+- `bootstrap/install.sh`: one-time installer
