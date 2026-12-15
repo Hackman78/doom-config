@@ -125,9 +125,29 @@
     cmd))
 
 ;; ghostel builds its native module from source with Zig instead of
-;; downloading an unsigned binary.
+;; downloading an unsigned binary.  Keep the module outside straight's build
+;; folder, which `doom sync' rebuilds from scratch, so it survives updates.
+(setq ghostel-module-directory (file-name-concat doom-data-dir "ghostel/"))
 (after! ghostel
   (setq ghostel-module-auto-install 'compile))
+
+;; On Windows the build has to target MinGW, as ghostel's own release builds
+;; do: Zig's default target can't compile its C++ dependencies there.
+;; `ghostel-module-compile' reads the command below; the automatic first-use
+;; build hard-codes its arguments, so add the target to that call too.
+(when (eq system-type 'windows-nt)
+  (setq ghostel-module-compile-command
+        "zig build --prefix %s -Doptimize=ReleaseFast -Dcpu=baseline -Dtarget=x86_64-windows-gnu")
+  (defadvice! my-ghostel--mingw-target-a (fn &rest args)
+    :around #'ghostel--compile-module
+    (let ((process-file-fn (symbol-function 'process-file)))
+      (cl-letf (((symbol-function 'process-file)
+                 (lambda (program &rest rest)
+                   (apply process-file-fn program
+                          (if (equal program "zig")
+                              (append rest '("-Dtarget=x86_64-windows-gnu"))
+                            rest)))))
+        (apply fn args)))))
 
 (defun my-claude--send-later (text tries)
   "Send TEXT once a freshly started session accepts it; give up after TRIES."
