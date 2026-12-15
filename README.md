@@ -10,7 +10,7 @@ Ubuntu as a WSLg GUI window.
 bash ~/.config/doom/bootstrap/install.sh
 ```
 
-This builds Emacs 31.1 with pgtk, native-comp and tree-sitter, after checking
+This builds Emacs 31.1 for X11 (GTK3), with native-comp and tree-sitter, after checking
 its GNU signature. It also installs:
 
 - Zig, which builds ghostel's terminal module from source

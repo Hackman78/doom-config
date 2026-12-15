@@ -41,8 +41,11 @@ sudo apt-get install -y \
 [[ -e $BIN/fd ]] || ln -s "$(command -v fdfind)" "$BIN/fd"
 
 # --------------------------------------------------------------------------
-step "Emacs $EMACS_VERSION (pgtk for WSLg, native-comp, tree-sitter)"
-if have emacs && emacs --version | head -1 | grep -q " $EMACS_VERSION"; then
+step "Emacs $EMACS_VERSION (GTK3 on X11, native-comp, tree-sitter)"
+# X11 rather than pgtk (Wayland): WSLg integrates X11 windows with Windows
+# properly (snapping, maximize/minimize), and Wayland ones only partly.
+if have emacs && emacs --version | head -1 | grep -q " $EMACS_VERSION" \
+   && emacs -Q --batch --eval '(princ system-configuration-options)' | grep -q -- --with-x-toolkit=gtk3; then
   echo "already installed: $(emacs --version | head -1)"
 else
   cd "$SRC"
@@ -59,7 +62,7 @@ else
   rm -rf "emacs-$EMACS_VERSION"
   tar xf "$tarball"
   cd "emacs-$EMACS_VERSION"
-  ./configure --with-pgtk --with-native-compilation=aot --with-tree-sitter \
+  ./configure --with-x-toolkit=gtk3 --with-native-compilation=aot --with-tree-sitter \
               --with-modules --with-sqlite3 --with-rsvg --without-compress-install
   make -j"$(nproc)"
   sudo make install
@@ -182,7 +185,7 @@ for t in doom-rose-pine-moon-theme.el; do
   [[ -f $themes/$t ]] || curl -fsSL \
     "https://raw.githubusercontent.com/donniebreve/rose-pine-doom-emacs/main/$t" -o "$themes/$t"
 done
-"$HOME/.config/emacs/bin/doom" install --no-config
+[[ -d $HOME/.config/emacs/.local/straight ]] || "$HOME/.config/emacs/bin/doom" install --no-config
 "$HOME/.config/emacs/bin/doom" sync --env   # --env: so GUI Emacs sees ~/.local/bin, go, cargo
 ln -sf "$HOME/.config/emacs/bin/doom" "$BIN/doom"
 
