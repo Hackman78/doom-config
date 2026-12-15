@@ -69,10 +69,16 @@ Step 'Doom Emacs'
 if (-not (Test-Path $Doom)) {
     git clone --depth 1 https://github.com/doomemacs/core $Doom
 }
-if (-not (Test-Path (Join-Path $Doom '.local\straight'))) {
-    & "$Doom\bin\doom.ps1" install --no-config --no-env
+# `doom' must be on PATH: on Windows Doom re-launches itself by name between
+# steps (install hands over to sync), and stalls if it can't find itself.
+$doomBin = Join-Path $Doom 'bin'
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($userPath -split ';') -notcontains $doomBin) {
+    [Environment]::SetEnvironmentVariable('Path', "$userPath;$doomBin", 'User')
 }
-& "$Doom\bin\doom.ps1" sync
+if (($env:Path -split ';') -notcontains $doomBin) { $env:Path += ";$doomBin" }
+# -! accepts doom's prompts, which it otherwise waits on forever.
+& "$doomBin\doom.ps1" -! sync
 
 # ---------------------------------------------------------------------------
 Step 'Emacs daemon at login, emacsclient everywhere'
