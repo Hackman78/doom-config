@@ -38,6 +38,23 @@
                   :rust-analyzer (:cargo (:allFeatures t)
                                   :checkOnSave t))))
 
+;; C#: csharp-ls, with three MSBuild settings passed as environment variables
+;; so it can open your Windows projects from WSL:
+;;  - EnableWindowsTargeting: lets the Linux SDK load net10.0-windows projects.
+;;  - BaseIntermediateOutputPath / BaseOutputPath: WSL builds go to obj/linux
+;;    and bin/linux, so they never overwrite the obj/ and bin/ that Visual
+;;    Studio and `dotnet build' on Windows use (the repos are shared via ~/work).
+;;  - DefaultItemExcludes: skip Windows' obj/ and bin/ so generated files
+;;    aren't compiled twice.
+(after! eglot
+  (add-to-list 'eglot-server-programs
+               '((csharp-mode csharp-ts-mode)
+                 . ("env" "EnableWindowsTargeting=true"
+                    "BaseIntermediateOutputPath=obj/linux/"
+                    "BaseOutputPath=bin/linux/"
+                    "DefaultItemExcludes=obj/**;bin/**"
+                    "csharp-ls"))))
+
 
 ;;; Claude Code (SPC j)
 

@@ -48,6 +48,7 @@
 
        :lang
        emacs-lisp
+       (csharp +lsp +tree-sitter) ; csharp-ls; see config.el for the WSL setup
        (go +lsp +tree-sitter)
        (javascript +lsp +tree-sitter) ; JS and TypeScript, incl. JSX/TSX
        json

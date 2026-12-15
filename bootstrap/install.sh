@@ -15,7 +15,7 @@ BIN="$HOME/.local/bin"
 OPT="$HOME/.local/opt"
 SRC="$HOME/.local/src"
 mkdir -p "$BIN" "$OPT" "$SRC"
-export PATH="$BIN:$HOME/go/bin:$HOME/.cargo/bin:$PATH"
+export PATH="$BIN:$HOME/go/bin:$HOME/.cargo/bin:$HOME/.dotnet/tools:$PATH"
 
 step() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -35,7 +35,7 @@ sudo apt-get install -y \
   libgif-dev libpng-dev libharfbuzz-dev libvterm-dev cmake libtool-bin \
   ripgrep fd-find gnupg \
   postgresql-client default-mysql-client sqlite3 pgformatter \
-  golang-go nodejs npm shellcheck gh \
+  golang-go nodejs npm shellcheck gh dotnet-sdk-10.0 \
   fonts-jetbrains-mono fontconfig
 # Ubuntu names fd "fdfind".
 [[ -e $BIN/fd ]] || ln -s "$(command -v fdfind)" "$BIN/fd"
@@ -77,7 +77,7 @@ else
 fi
 
 # --------------------------------------------------------------------------
-step "Language servers (gopls, rust-analyzer, lua-language-server, typescript)"
+step "Language servers (gopls, rust-analyzer, lua-language-server, typescript, csharp-ls)"
 linux_have gopls || go install golang.org/x/tools/gopls@latest
 
 if ! linux_have rustup; then
@@ -93,6 +93,9 @@ if ! linux_have lua-language-server; then
     | tar xz -C "$OPT/lua-language-server"
   ln -sf "$OPT/lua-language-server/bin/lua-language-server" "$BIN/lua-language-server"
 fi
+
+export PATH="$HOME/.dotnet/tools:$PATH"
+linux_have csharp-ls || dotnet tool install --global csharp-ls
 
 npm config set prefix "$HOME/.local" >/dev/null
 linux_have typescript-language-server || npm install -g typescript typescript-language-server
