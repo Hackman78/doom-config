@@ -37,17 +37,23 @@ git config --global gc.auto 256
 
 # ---------------------------------------------------------------------------
 Step 'Claude Code: native installer instead of Chocolatey'
-$chocoPkgs = 'claude-code', 'claude' |
-    Where-Object { Test-Path "C:\ProgramData\chocolatey\lib\$_" }
-if ($chocoPkgs) {
-    Write-Host "Removing Chocolatey $($chocoPkgs -join ', ') (admin prompt follows)."
-    gsudo choco uninstall @chocoPkgs -y
+# Only claude-code: Chocolatey's `claude' package is the Claude desktop app.
+if (Test-Path 'C:\ProgramData\chocolatey\lib\claude-code') {
+    Write-Host 'Removing Chocolatey claude-code (admin prompt follows).'
+    gsudo choco uninstall claude-code -y
 }
-$claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+$claudeBin = Join-Path $env:USERPROFILE '.local\bin'
+$claude = Join-Path $claudeBin 'claude.exe'
 if (-not (Test-Path $claude)) {
     # Anthropic's official Windows installer; it keeps claude up to date.
     Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression
 }
+# The native install lives in ~/.local/bin; make sure that's on PATH.
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($userPath -split ';') -notcontains $claudeBin) {
+    [Environment]::SetEnvironmentVariable('Path', "$claudeBin;$userPath", 'User')
+}
+if (($env:Path -split ';') -notcontains $claudeBin) { $env:Path = "$claudeBin;$env:Path" }
 & $claude --version
 
 # ---------------------------------------------------------------------------
