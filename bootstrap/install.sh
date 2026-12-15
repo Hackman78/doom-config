@@ -95,7 +95,8 @@ if ! linux_have lua-language-server; then
 fi
 
 export PATH="$HOME/.dotnet/tools:$PATH"
-linux_have csharp-ls || dotnet tool install --global csharp-ls
+# csharp-ls 0.29+ needs .NET 11; Ubuntu ships .NET 10, so stay on 0.28.0.
+linux_have csharp-ls || dotnet tool install --global csharp-ls --version 0.28.0
 
 npm config set prefix "$HOME/.local" >/dev/null
 linux_have typescript-language-server || npm install -g typescript typescript-language-server
