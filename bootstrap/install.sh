@@ -194,7 +194,7 @@ cat <<EOF
 
 Done.  Next:
   1. Make sure ~/.local/bin is on your PATH (add to ~/.bashrc):
-       export PATH="\$HOME/.local/bin:\$HOME/go/bin:\$HOME/.cargo/bin:\$PATH"
+       export PATH="\$HOME/.local/bin:\$HOME/go/bin:\$HOME/.cargo/bin:\$HOME/.dotnet/tools:\$PATH"
   2. Log in to Claude:   claude
   3. Clone a repo into ~/code and start Emacs:   emacs &
      (Emacs also appears in the Windows Start menu via WSLg.)
