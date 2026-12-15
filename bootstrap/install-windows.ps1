@@ -37,10 +37,11 @@ git config --global gc.auto 256
 
 # ---------------------------------------------------------------------------
 Step 'Claude Code: native installer instead of Chocolatey'
-$choco = 'C:\ProgramData\chocolatey\lib\claude-code'
-if (Test-Path $choco) {
-    Write-Host 'Removing the Chocolatey claude-code package (admin prompt follows).'
-    gsudo choco uninstall claude-code -y
+$chocoPkgs = 'claude-code', 'claude' |
+    Where-Object { Test-Path "C:\ProgramData\chocolatey\lib\$_" }
+if ($chocoPkgs) {
+    Write-Host "Removing Chocolatey $($chocoPkgs -join ', ') (admin prompt follows)."
+    gsudo choco uninstall @chocoPkgs -y
 }
 $claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
 if (-not (Test-Path $claude)) {
