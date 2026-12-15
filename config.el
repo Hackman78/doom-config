@@ -20,6 +20,10 @@
       doom-font (font-spec :family "JetBrains Mono" :size 15)
       display-line-numbers-type 'relative)
 
+;; Open every frame maximized (WSLg otherwise gives a small default window).
+(add-to-list 'initial-frame-alist '(fullscreen . maximized))
+(add-to-list 'default-frame-alist '(fullscreen . maximized))
+
 
 ;;; Editing (the Neovim options that matter)
 
