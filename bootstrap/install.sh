@@ -36,7 +36,7 @@ sudo apt-get install -y \
   ripgrep fd-find gnupg \
   postgresql-client default-mysql-client sqlite3 pgformatter \
   golang-go nodejs npm shellcheck gh \
-  fonts-jetbrains-mono fontconfig wslu
+  fonts-jetbrains-mono fontconfig
 # Ubuntu names fd "fdfind".
 [[ -e $BIN/fd ]] || ln -s "$(command -v fdfind)" "$BIN/fd"
 
