@@ -312,6 +312,11 @@ Starts a session first if there is none (the bridge.lua behaviour)."
        :desc "Model"                  "m" #'my-oneshot-select-model
        :desc "Stop all"               "x" #'my-oneshot-stop-all)
 
+      (:prefix "p"
+       ;; <leader>pv from Neovim (:Oil): this file's folder, full window,
+       ;; cursor on the file.  Same as SPC o -.
+       :desc "Open file's directory"  "v" #'dired-jump)
+
       (:prefix "g"
        (:prefix-map ("w" . "worktree")
         :desc "Switch worktree"       "w" #'my-worktree-switch
