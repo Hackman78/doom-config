@@ -17,7 +17,7 @@
                                            doom-user-dir))
           'doom-rose-pine-moon
         'doom-tokyo-night)
-      doom-font (font-spec :family "JetBrains Mono" :size 15)
+      doom-font (font-spec :family "JetBrains Mono" :size 21)
       display-line-numbers-type 'relative)
 
 ;; Leave the Windows key to Windows, so Win+... shortcuts (Raycast, snapping,
