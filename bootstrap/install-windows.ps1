@@ -105,7 +105,7 @@ Write-Host "Startup: Emacs Daemon -> runemacs --daemon"
 $programs = [Environment]::GetFolderPath('Programs')
 $lnk = $shell.CreateShortcut((Join-Path $programs 'Emacs Everywhere.lnk'))
 $lnk.TargetPath = Join-Path $EmacsBin 'emacsclientw.exe'
-$lnk.Arguments = "-f `"$(Join-Path $Doom 'server\server')`" --eval `"(emacs-everywhere)`""
+$lnk.Arguments = "-a `"`" -f `"$(Join-Path $Doom 'server\server')`" --eval `"(emacs-everywhere)`""
 $lnk.WorkingDirectory = $env:USERPROFILE
 $lnk.WindowStyle = 7   # minimized: no flash of a console
 $lnk.Save()
