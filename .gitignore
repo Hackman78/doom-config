@@ -3,5 +3,5 @@ local.el
 # fetched by bootstrap/install.sh
 themes/
 # Emacs autosave and lock files
-#*#
+\#*#
 .#*
