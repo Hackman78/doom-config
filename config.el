@@ -26,6 +26,13 @@
         w32-pass-lwindow-to-system t
         w32-pass-rwindow-to-system t))
 
+;; Keep autosave files (#file#) in Doom's cache instead of next to the file.
+;; Doom's own rule only matches paths starting with /, which Windows paths
+;; (c:/...) don't, so add one that matches everything.
+(add-to-list 'auto-save-file-name-transforms
+             `(".*" ,(file-name-concat doom-cache-dir "autosave/") sha1)
+             t)
+
 ;; Open every frame maximized.
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
