@@ -12,11 +12,8 @@
 
 ;;; Look
 
-(setq doom-theme
-      (if (file-exists-p (expand-file-name "themes/doom-rose-pine-moon-theme.el"
-                                           doom-user-dir))
-          'doom-rose-pine-moon
-        'doom-tokyo-night)
+;; SPC h t tries any other theme until restart.
+(setq doom-theme 'doom-gruvbox
       doom-font (font-spec :family "JetBrains Mono" :size 21)
       display-line-numbers-type 'relative)
 
