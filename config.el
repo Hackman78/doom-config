@@ -118,6 +118,15 @@
 
 ;;; Claude Code (SPC j)
 
+;; Start every Claude here as its own top-level session.  If Emacs was launched
+;; from inside another Claude Code session (say, the desktop app's terminal),
+;; it inherits that session's CLAUDE* variables, and Claude started in Emacs
+;; then thinks it is a child session: it turns transcript saving off, so
+;; /resume can't find it.  Drop them all.
+(setq process-environment
+      (seq-remove (lambda (var) (string-prefix-p "CLAUDE" var))
+                  process-environment))
+
 ;; Claude's inline renderer, so the whole session is plain text you can search
 ;; with vim keys.  Set here, not in ~/.claude/settings.json, so Claude outside
 ;; Emacs (Windows Terminal, Neovim) keeps its own renderer.
