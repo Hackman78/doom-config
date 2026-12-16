@@ -33,6 +33,19 @@
              `(".*" ,(file-name-concat doom-cache-dir "autosave/") sha1)
              t)
 
+;; Emacs Everywhere on Windows: the package files its Windows settings under
+;; `desktop-window-manager', but reports the system as `windows', so they never
+;; apply and it fails with "Wrong type argument: emacs-everywhere-app, nil".
+;; File a copy under the name it looks for.  Drop once fixed upstream.
+(after! emacs-everywhere
+  (when (eq system-type 'windows-nt)
+    (unless (assq 'windows emacs-everywhere-system-configs)
+      (push (cons 'windows
+                  (cdr (assq 'desktop-window-manager
+                             emacs-everywhere-system-configs)))
+            emacs-everywhere-system-configs)
+      (setq emacs-everywhere--system-configured nil))))
+
 ;; Open every frame maximized.
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
