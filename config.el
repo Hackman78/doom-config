@@ -46,6 +46,39 @@
             emacs-everywhere-system-configs)
       (setq emacs-everywhere--system-configured nil))))
 
+;; Clipboard like the Neovim config: y/d/p use Emacs's own kill ring and
+;; registers; SPC y / SPC Y yank to the Windows clipboard ("+y / "+Y), and "+p
+;; or Shift+Insert paste from it.
+(setq select-enable-clipboard nil)
+
+(after! evil
+  (evil-define-operator my-yank-to-clipboard (beg end type)
+    "Yank to the system clipboard, like \"+y."
+    :move-point nil :repeat nil
+    (evil-yank beg end type ?+))
+  (evil-define-operator my-yank-eol-to-clipboard (beg end type)
+    "Yank to the end of the line into the system clipboard, like \"+Y."
+    :motion evil-end-of-line-or-visual-line :move-point nil :repeat nil
+    (evil-yank beg end type ?+)))
+
+(map! "S-<insert>" #'clipboard-yank)
+
+;; Terminals keep sharing the clipboard: text copied out of ghostel (Claude's
+;; output, a mouse drag) is usually meant for another app.
+(add-hook 'ghostel-mode-hook
+          (lambda () (setq-local select-enable-clipboard t)))
+
+;; Emacs Everywhere moves text through the Windows clipboard (it copies the
+;; app's selection in with Ctrl+C, and pastes the result back), so give it the
+;; clipboard while it runs.
+(defun my-with-clipboard-a (fn &rest args)
+  "Call FN with ARGS with the kill ring tied to the system clipboard."
+  (let ((select-enable-clipboard t))
+    (apply fn args)))
+(after! emacs-everywhere
+  (advice-add 'emacs-everywhere-insert-selection :around #'my-with-clipboard-a)
+  (advice-add 'emacs-everywhere-finish :around #'my-with-clipboard-a))
+
 ;; Open every frame maximized.
 (add-to-list 'initial-frame-alist '(fullscreen . maximized))
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
@@ -286,6 +319,9 @@ Starts a session first if there is none (the bridge.lua behaviour)."
 (map! :n "C-p" #'projectile-find-file   ; git files
 
       :leader
+      :desc "Yank to clipboard"          :nv "y" #'my-yank-to-clipboard
+      :desc "Yank to EOL to clipboard"   :n  "Y" #'my-yank-eol-to-clipboard
+
       (:prefix-map ("j" . "claude")
        :desc "Toggle Claude window"   "j" #'claude-code-ide-toggle
        :desc "New Claude session"     "o" #'claude-code-ide
