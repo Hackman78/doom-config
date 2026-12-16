@@ -99,6 +99,18 @@ Write-Host "Startup: Emacs Daemon -> runemacs --daemon"
 # Scoop already made 'Emacs Client' in the Start Menu (emacsclientw -c -n -a ""),
 # which Raycast finds.  It opens a frame on the daemon, starting one if needed.
 
+# 'Emacs Everywhere' in the Start Menu: edit the text field of whatever app
+# has focus in an Emacs popup (C-c C-c pastes it back).  Give it a hotkey in
+# Raycast.  It runs in the background, so it doesn't steal focus from the app.
+$programs = [Environment]::GetFolderPath('Programs')
+$lnk = $shell.CreateShortcut((Join-Path $programs 'Emacs Everywhere.lnk'))
+$lnk.TargetPath = Join-Path $EmacsBin 'emacsclientw.exe'
+$lnk.Arguments = "-f `"$(Join-Path $Doom 'server\server')`" --eval `"(emacs-everywhere)`""
+$lnk.WorkingDirectory = $env:USERPROFILE
+$lnk.WindowStyle = 7   # minimized: no flash of a console
+$lnk.Save()
+Write-Host "Start Menu: Emacs Everywhere"
+
 # PowerShell: `emacs [files]` opens them in the daemon (reusing a frame).
 $marker = '# >>> doom emacsclient >>>'
 if (-not (Select-String -Quiet -SimpleMatch $marker $PROFILE -ErrorAction SilentlyContinue)) {
